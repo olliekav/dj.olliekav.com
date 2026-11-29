@@ -16,6 +16,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.olliekav.oksessions.OKSessionsApp
 import com.olliekav.oksessions.core.MixApi
@@ -76,27 +77,42 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private inner class Callback : MediaLibrarySession.Callback {
-        private val root = MediaItem.Builder()
-            .setMediaId(MediaItems.ROOT_ID)
+        private val root = folder(MediaItems.ROOT_ID, "O:K Sessions")
+
+        /** Cars show the root's children as tabs and skip playable items there, so the mixes live in a folder. */
+        private val mixesFolder = folder(MediaItems.MIXES_ID, "Mixes")
+
+        private fun folder(id: String, title: String) = MediaItem.Builder()
+            .setMediaId(id)
             .setMediaMetadata(
-                MediaMetadata.Builder().setTitle("O:K Sessions").setIsBrowsable(true).setIsPlayable(false)
+                MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build(),
             )
             .build()
 
+        /**
+         * Already complete, never a coroutine: for legacy browsers (Android Auto, Automotive) Media3
+         * blocks the main thread in onGetRoot until this future is done, so a future that needs the
+         * main thread to run deadlocks the app.
+         */
         override fun onGetLibraryRoot(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> = scope.future { LibraryResult.ofItem(root, params) }
+        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(root, params))
 
-        /** Android Auto's list: every mix, #1 first. */
+        /** The car's browse tree: one Mixes tab holding every mix, #1 first. */
         override fun onGetChildren(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
             page: Int, pageSize: Int, params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-            if (parentId != MediaItems.ROOT_ID) return@future LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
-            val items = app.library.ensureLoaded().map(MediaItems::playable)
-            val from = (page * pageSize).coerceAtMost(items.size)
-            LibraryResult.ofItemList(items.subList(from, (from + pageSize).coerceAtMost(items.size)), params)
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = when (parentId) {
+            MediaItems.ROOT_ID -> Futures.immediateFuture(LibraryResult.ofItemList(listOf(mixesFolder), params))
+            MediaItems.MIXES_ID -> scope.future {
+                val items = app.library.ensureLoaded().map(MediaItems::playable)
+                // Long maths: unpaged requests come in as pageSize = Int.MAX_VALUE
+                val from = (page.toLong() * pageSize).coerceIn(0, items.size.toLong()).toInt()
+                val to = (from.toLong() + pageSize).coerceAtMost(items.size.toLong()).toInt()
+                LibraryResult.ofItemList(items.subList(from, to), params)
+            }
+            else -> Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
         }
 
         override fun onGetItem(

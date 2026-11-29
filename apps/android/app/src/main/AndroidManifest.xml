@@ -37,6 +37,12 @@
             </intent-filter>
         </service>
 
+        <!-- Mix artwork for Android Auto, which loads it from outside the app -->
+        <provider
+            android:name=".playback.ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true" />
+
         <!-- New-mix notifications (Firebase Cloud Messaging) -->
         <service
             android:name=".PushService"
