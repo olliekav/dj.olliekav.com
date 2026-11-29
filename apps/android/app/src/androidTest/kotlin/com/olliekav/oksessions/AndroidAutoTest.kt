@@ -23,17 +23,17 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Talks to [PlaybackService] the way Android Auto does, with a MediaBrowser: browse the root,
- * list the mixes, play one. Runs against the live API.
+ * Talks to [PlaybackService] the way Android Auto does: browse the root, list the mixes, play one.
+ * Runs against the live API.
  */
 @RunWith(AndroidJUnit4::class)
 class AndroidAutoTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val service = ComponentName(context, PlaybackService::class.java)
     private lateinit var browser: MediaBrowser
 
     @Before fun connect() = runBlocking(Dispatchers.Main) {
-        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        browser = MediaBrowser.Builder(context, token).buildAsync().await()
+        browser = MediaBrowser.Builder(context, SessionToken(context, service)).buildAsync().await()
     }
 
     @After fun disconnect() = runBlocking(Dispatchers.Main) {
@@ -47,16 +47,23 @@ class AndroidAutoTest {
         assertEquals(MediaItems.ROOT_ID, root.value!!.mediaId)
         assertTrue(root.value!!.mediaMetadata.isBrowsable == true)
 
-        val page = browser.getChildren(MediaItems.ROOT_ID, 0, 500, null).await()
+        // Cars show the root's children as tabs, and only browsable ones
+        val tabs = browser.getChildren(MediaItems.ROOT_ID, 0, 100, null).await().value!!
+        assertEquals(listOf(MediaItems.MIXES_ID), tabs.map { it.mediaId })
+        assertTrue(tabs.single().mediaMetadata.isBrowsable == true)
+
+        val page = browser.getChildren(MediaItems.MIXES_ID, 0, 500, null).await()
         assertEquals(LibraryResult.RESULT_SUCCESS, page.resultCode)
         val mixes = page.value!!
         assertTrue("expected the playlist, got ${mixes.size}", mixes.size > 100)
         assertEquals("OK Sessions #1", mixes.first().mediaMetadata.title)
         assertTrue(mixes.all { it.mediaMetadata.isPlayable == true && it.mediaMetadata.artworkUri != null })
 
-        // Paging, as Auto asks for big lists in pages
-        val second = browser.getChildren(MediaItems.ROOT_ID, 1, 10, null).await().value!!
+        // Paging, as Auto asks for big lists in pages; unpaged requests come in as Int.MAX_VALUE
+        val second = browser.getChildren(MediaItems.MIXES_ID, 1, 10, null).await().value!!
         assertEquals(mixes.subList(10, 20).map { it.mediaId }, second.map { it.mediaId })
+        assertEquals(mixes.size, browser.getChildren(MediaItems.MIXES_ID, 0, Int.MAX_VALUE, null).await().value!!.size)
+        assertTrue(browser.getChildren(MediaItems.MIXES_ID, 1, Int.MAX_VALUE, null).await().value!!.isEmpty())
 
         // Picking a mix queues the playlist from there and plays it
         browser.setMediaItem(mixes[1])

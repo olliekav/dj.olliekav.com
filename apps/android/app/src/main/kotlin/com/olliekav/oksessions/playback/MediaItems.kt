@@ -9,6 +9,7 @@ import com.olliekav.oksessions.core.Mix
 /** Media IDs and stream URIs for mixes, shared by the UI, the service and Android Auto. */
 object MediaItems {
     const val ROOT_ID = "root"
+    const val MIXES_ID = "mixes"
     private const val MIX_PREFIX = "mix:"
 
     /** Stream URIs carry the track URN; [StreamResolver] swaps them for a fresh signed URL at load time. */
