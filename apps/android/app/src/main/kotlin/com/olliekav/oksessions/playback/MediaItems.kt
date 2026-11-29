@@ -1,9 +1,11 @@
 package com.olliekav.oksessions.playback
 
+import android.content.ContentResolver
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
+import com.olliekav.oksessions.BuildConfig
 import com.olliekav.oksessions.core.Mix
 
 /** Media IDs and stream URIs for mixes, shared by the UI, the service and Android Auto. */
@@ -30,7 +32,11 @@ object MediaItems {
         .setMediaMetadata(metadata(mix))
         .build()
 
-    fun artworkUri(mix: Mix): Uri = Uri.Builder().scheme(STREAM_SCHEME).authority("artwork").appendPath("${mix.number}").build()
+    /** Served by [ArtworkProvider], so cars can load it; in the app, [ArtworkBitmapLoader] draws it directly. */
+    const val ARTWORK_AUTHORITY = "${BuildConfig.APPLICATION_ID}.artwork"
+
+    fun artworkUri(mix: Mix): Uri =
+        Uri.Builder().scheme(ContentResolver.SCHEME_CONTENT).authority(ARTWORK_AUTHORITY).appendPath("${mix.number}").build()
 
     fun metadata(mix: Mix): MediaMetadata = MediaMetadata.Builder()
         .setTitle(mix.title)

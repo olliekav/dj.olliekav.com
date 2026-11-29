@@ -1,12 +1,15 @@
 package com.olliekav.oksessions
 
 import android.content.ComponentName
+import android.content.ContentResolver
+import android.graphics.BitmapFactory
 import androidx.media3.common.Player
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.olliekav.oksessions.playback.ArtworkBitmapLoader
 import com.olliekav.oksessions.playback.MediaItems
 import com.olliekav.oksessions.playback.PlaybackService
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +61,14 @@ class AndroidAutoTest {
         assertTrue("expected the playlist, got ${mixes.size}", mixes.size > 100)
         assertEquals("OK Sessions #1", mixes.first().mediaMetadata.title)
         assertTrue(mixes.all { it.mediaMetadata.isPlayable == true && it.mediaMetadata.artworkUri != null })
+
+        // Cars load artwork themselves, through ArtworkProvider
+        val artwork = mixes.first().mediaMetadata.artworkUri!!
+        assertEquals(ContentResolver.SCHEME_CONTENT, artwork.scheme)
+        val bitmap = withContext(Dispatchers.IO) {
+            context.contentResolver.openInputStream(artwork)!!.use(BitmapFactory::decodeStream)
+        }
+        assertEquals(ArtworkBitmapLoader.SIZE, bitmap.width)
 
         // Paging, as Auto asks for big lists in pages; unpaged requests come in as Int.MAX_VALUE
         val second = browser.getChildren(MediaItems.MIXES_ID, 1, 10, null).await().value!!

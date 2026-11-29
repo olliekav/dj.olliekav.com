@@ -14,7 +14,7 @@ import com.olliekav.oksessions.ui.ArtworkRenderer
 import java.util.concurrent.Executors
 
 /**
- * Draws a mix's artwork for `oksessions://artwork/<number>` when the notification, lock screen or
+ * Draws a mix's artwork for its [MediaItems.artworkUri] in-process, when the notification, lock screen or
  * Android Auto asks for it, off the main thread, keeping the last few.
  */
 class ArtworkBitmapLoader(private val library: MixLibrary) : BitmapLoader {
@@ -29,7 +29,7 @@ class ArtworkBitmapLoader(private val library: MixLibrary) : BitmapLoader {
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
         val number = uri.lastPathSegment?.toIntOrNull()
-        if (uri.scheme != MediaItems.STREAM_SCHEME || uri.authority != "artwork" || number == null) {
+        if (uri.authority != MediaItems.ARTWORK_AUTHORITY || number == null) {
             return Futures.immediateFailedFuture(IllegalArgumentException("Unknown artwork $uri"))
         }
         cache.get(number)?.let { return Futures.immediateFuture(it) }
