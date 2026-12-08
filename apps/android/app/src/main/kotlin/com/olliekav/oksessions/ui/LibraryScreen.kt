@@ -17,12 +17,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.olliekav.oksessions.MixLibrary
 import com.olliekav.oksessions.core.Mix
+import com.olliekav.oksessions.core.Order
 import com.olliekav.oksessions.core.search
 import com.olliekav.oksessions.playback.PlayerConnection
 import kotlinx.coroutines.launch
@@ -67,6 +72,8 @@ fun LibraryScreen(
     state: MixLibrary.State,
     onOpen: (Mix) -> Unit,
     onShuffleAll: () -> Unit,
+    order: Order,
+    onOrder: (Order) -> Unit,
     bottomPadding: PaddingValues,
     /** Null until notifications are available (Firebase set up) */
     alertsOn: Boolean? = null,
@@ -98,6 +105,7 @@ fun LibraryScreen(
                         IconButton(onClick = onShuffleAll, enabled = mixes.isNotEmpty(), modifier = Modifier.testTag("shuffle-all")) {
                             Icon(Icons.Rounded.Shuffle, "Shuffle all")
                         }
+                        SortMenu(order, onOrder)
                         IconButton(onClick = { isSearching = true }, modifier = Modifier.testTag("search-button")) {
                             Icon(Icons.Rounded.Search, "Search")
                         }
@@ -124,7 +132,7 @@ fun LibraryScreen(
                 }
                 mixes.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
                 else -> {
-                    val shown = search(mixes, query)
+                    val shown = search(mixes, query, order)
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 185.dp),
                         contentPadding = bottomPadding,
@@ -152,6 +160,30 @@ fun MixTile(mix: Mix, isCurrent: Boolean, isPlaying: Boolean, modifier: Modifier
         MixArtwork(mix, Modifier.fillMaxWidth())
         if (isCurrent) {
             PlayingBars(isPlaying, hexColor(mix.theme.foreground), Modifier.align(Alignment.TopEnd).padding(10.dp))
+        }
+    }
+}
+
+/** Latest or oldest first. */
+@Composable
+private fun SortMenu(order: Order, onOrder: (Order) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("sort-button")) {
+            Icon(Icons.AutoMirrored.Rounded.Sort, "Sort: ${order.title}")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Order.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.title) },
+                    onClick = {
+                        onOrder(option)
+                        expanded = false
+                    },
+                    trailingIcon = { if (option == order) Icon(Icons.Rounded.Check, "Selected") },
+                    modifier = Modifier.testTag("sort-${option.name.lowercase()}"),
+                )
+            }
         }
     }
 }

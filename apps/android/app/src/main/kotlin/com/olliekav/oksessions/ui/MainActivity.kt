@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
                 val player = remember { PlayerConnection(applicationContext, app.library, app.api, scope) }
                 val mixes by app.library.mixes.collectAsStateWithLifecycle()
                 val state by app.library.state.collectAsStateWithLifecycle()
+                val order by app.library.order.collectAsStateWithLifecycle()
                 var isPlayerOpen by rememberSaveable { mutableStateOf(false) }
 
                 LaunchedEffect(Unit) {
@@ -134,6 +135,8 @@ class MainActivity : ComponentActivity() {
                             player.shuffleAll(mixes)
                             isPlayerOpen = true
                         },
+                        order = order,
+                        onOrder = app.library::setOrder,
                         bottomPadding = PaddingValues(bottom = if (current != null) 96.dp else 0.dp),
                         alertsOn = alerts.isOn.takeIf { alerts.isAvailable },
                         onToggleAlerts = { if (alerts.isOn) alerts.choose(false) else turnOn() },
