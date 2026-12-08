@@ -1,3 +1,4 @@
+import Intents
 import MixKit
 import UIKit
 import UserNotifications
@@ -56,6 +57,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // Set before launch finishes, so a tap that launched the app is delivered
         UNUserNotificationCenter.current().delegate = self
         return true
+    }
+
+    /// Siri's "play … on O:K Sessions", handled in the app (see PlayMediaIntentHandler).
+    func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
+        intent is INPlayMediaIntent ? PlayMediaIntentHandler() : nil
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

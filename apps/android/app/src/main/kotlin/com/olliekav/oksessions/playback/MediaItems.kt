@@ -12,6 +12,8 @@ import com.olliekav.oksessions.core.Mix
 object MediaItems {
     const val ROOT_ID = "root"
     const val MIXES_ID = "mixes"
+    /** Plays every mix in a random order, from Android Auto's list */
+    const val SHUFFLE_ID = "shuffle"
     private const val MIX_PREFIX = "mix:"
 
     /** Stream URIs carry the track URN; [StreamResolver] swaps them for a fresh signed URL at load time. */
@@ -30,6 +32,14 @@ object MediaItems {
         .setUri(Uri.Builder().scheme(STREAM_SCHEME).authority("stream").appendQueryParameter("urn", mix.urn).build())
         .setMimeType(MimeTypes.APPLICATION_M3U8)
         .setMediaMetadata(metadata(mix))
+        .build()
+
+    val shuffleAll: MediaItem = MediaItem.Builder()
+        .setMediaId(SHUFFLE_ID)
+        .setMediaMetadata(
+            MediaMetadata.Builder().setTitle("Shuffle All").setDisplayTitle("Shuffle All").setSubtitle("Every mix, in a random order")
+                .setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST).build(),
+        )
         .build()
 
     /** Served by [ArtworkProvider], so cars can load it; in the app, [ArtworkBitmapLoader] draws it directly. */

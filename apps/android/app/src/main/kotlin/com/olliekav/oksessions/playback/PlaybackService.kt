@@ -6,11 +6,14 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -20,6 +23,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.olliekav.oksessions.OKSessionsApp
 import com.olliekav.oksessions.core.MixApi
+import com.olliekav.oksessions.core.search
 import com.olliekav.oksessions.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,8 +59,22 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, player, Callback())
             .setSessionActivity(openApp)
             .setBitmapLoader(ArtworkBitmapLoader(app.library))
+            .setMediaButtonPreferences(listOf(shuffleButton(player.shuffleModeEnabled)))
             .build()
+        // Keep the shuffle button (Android Auto, the notification) showing whether it's on
+        player.addListener(object : Player.Listener {
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                session?.setMediaButtonPreferences(listOf(shuffleButton(shuffleModeEnabled)))
+            }
+        })
     }
+
+    /** Turns shuffle off when on, and on when off. */
+    @OptIn(UnstableApi::class)
+    private fun shuffleButton(on: Boolean) = CommandButton.Builder(if (on) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+        .setDisplayName(if (on) "Turn shuffle off" else "Shuffle")
+        .setPlayerCommand(Player.COMMAND_SET_SHUFFLE_MODE, !on)
+        .build()
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
@@ -99,20 +117,35 @@ class PlaybackService : MediaLibraryService() {
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(root, params))
 
-        /** The car's browse tree: one Mixes tab holding every mix, #1 first. */
+        /** The car's browse tree: one Mixes tab holding Shuffle All, then every mix, latest or oldest first. */
         override fun onGetChildren(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
             page: Int, pageSize: Int, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = when (parentId) {
             MediaItems.ROOT_ID -> Futures.immediateFuture(LibraryResult.ofItemList(listOf(mixesFolder), params))
             MediaItems.MIXES_ID -> scope.future {
-                val items = app.library.ensureLoaded().map(MediaItems::playable)
-                // Long maths: unpaged requests come in as pageSize = Int.MAX_VALUE
-                val from = (page.toLong() * pageSize).coerceIn(0, items.size.toLong()).toInt()
-                val to = (from.toLong() + pageSize).coerceAtMost(items.size.toLong()).toInt()
-                LibraryResult.ofItemList(items.subList(from, to), params)
+                val mixes = app.library.ensureLoaded()
+                val items = if (mixes.isEmpty()) emptyList() else listOf(MediaItems.shuffleAll) + mixes.map(MediaItems::playable)
+                LibraryResult.ofItemList(items.page(page, pageSize), params)
             }
             else -> Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+        }
+
+        /** Search from the car (typed when parked, or by voice): the matching mixes, latest or oldest first. */
+        override fun onSearch(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> = scope.future {
+            val count = search(app.library.ensureLoaded(), query, app.library.order.value).size
+            session.notifySearchResultChanged(browser, query, count, params)
+            LibraryResult.ofVoid()
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String,
+            page: Int, pageSize: Int, params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+            val results = search(app.library.ensureLoaded(), query, app.library.order.value).map(MediaItems::playable)
+            LibraryResult.ofItemList(results.page(page, pageSize), params)
         }
 
         override fun onGetItem(
@@ -125,19 +158,35 @@ class PlaybackService : MediaLibraryService() {
 
         /**
          * Controllers (the app, Android Auto) send only media IDs. Picking one mix queues the whole
-         * playlist in session order from there, so next, previous and auto-advance work everywhere.
+         * playlist in the list's order from there, so next, previous and auto-advance work everywhere.
+         * Shuffle All does the same from a random mix with shuffle on; a voice search ("play house
+         * on O:K Sessions") from its first match.
          */
         override fun onSetMediaItems(
             mediaSession: MediaSession, controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long,
         ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
             val mixes = app.library.ensureLoaded()
+            val queue = mixes.map(MediaItems::playable)
+            val single = mediaItems.singleOrNull()
             val requested = mediaItems.mapNotNull { item -> MediaItems.number(item.mediaId)?.let(app.library::mix) }
-            if (requested.size == 1) {
-                val start = mixes.indexOfFirst { it.number == requested.single().number }
-                MediaItemsWithStartPosition(mixes.map(MediaItems::playable), start, startPositionMs)
-            } else {
-                MediaItemsWithStartPosition(requested.map(MediaItems::playable), startIndex.coerceAtLeast(0), startPositionMs)
+            val searchQuery = single?.requestMetadata?.searchQuery
+            when {
+                single?.mediaId == MediaItems.SHUFFLE_ID && mixes.isNotEmpty() -> {
+                    mediaSession.player.shuffleModeEnabled = true
+                    MediaItemsWithStartPosition(queue, mixes.indices.random(), 0)
+                }
+                requested.isEmpty() && searchQuery != null -> {
+                    val match = search(mixes, searchQuery, app.library.order.value).firstOrNull()
+                    MediaItemsWithStartPosition(queue, match?.let { found -> mixes.indexOfFirst { it.number == found.number } } ?: 0, 0)
+                }
+                requested.size == 1 -> {
+                    val start = mixes.indexOfFirst { it.number == requested.single().number }
+                    MediaItemsWithStartPosition(queue, start, startPositionMs)
+                }
+                else -> {
+                    MediaItemsWithStartPosition(requested.map(MediaItems::playable), startIndex.coerceAtLeast(0), startPositionMs)
+                }
             }
         }
 
@@ -153,6 +202,13 @@ class PlaybackService : MediaLibraryService() {
     companion object {
         const val SKIP_MS = 15_000L
     }
+}
+
+/** One page of a list; long maths, as unpaged requests come in as pageSize = Int.MAX_VALUE. */
+private fun <T> List<T>.page(page: Int, pageSize: Int): List<T> {
+    val from = (page.toLong() * pageSize).coerceIn(0, size.toLong()).toInt()
+    val to = (from.toLong() + pageSize).coerceAtMost(size.toLong()).toInt()
+    return subList(from, to)
 }
 
 /**

@@ -20,10 +20,16 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>INIntentsSupported</key>
+	<array>
+		<string>INPlayMediaIntent</string>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.music</string>
+	<key>NSSiriUsageDescription</key>
+	<string>Siri can play O:K Sessions mixes when you ask, including in CarPlay.</string>
 	<key>OKAPIBaseURL</key>
 	<string>$(OK_API_BASE_URL)</string>
 	<key>UIApplicationSceneManifest</key>

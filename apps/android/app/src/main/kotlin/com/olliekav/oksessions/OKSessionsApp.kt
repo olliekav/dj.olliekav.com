@@ -1,8 +1,11 @@
 package com.olliekav.oksessions
 
 import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
 import com.olliekav.oksessions.core.Mix
 import com.olliekav.oksessions.core.MixApi
+import com.olliekav.oksessions.core.Order
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,12 +20,12 @@ class OKSessionsApp : Application() {
 
     val http = OkHttpClient()
     val api by lazy { MixApi(BuildConfig.API_BASE_URL.toHttpUrl(), http) }
-    val library by lazy { MixLibrary(api) }
+    val library by lazy { MixLibrary(api, getSharedPreferences("library", Context.MODE_PRIVATE)) }
     val newMixAlerts by lazy { NewMixAlerts(this, api) }
 }
 
 /** The list of mixes, shared by the UI and the playback service (Android Auto browses it too). */
-class MixLibrary(private val api: MixApi) {
+class MixLibrary(private val api: MixApi, private val prefs: SharedPreferences? = null) {
     sealed interface State {
         data object Idle : State
         data object Loading : State
@@ -35,6 +38,20 @@ class MixLibrary(private val api: MixApi) {
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /** Latest or oldest first, for the app, the queue and Android Auto; kept between launches. */
+    private val _order = MutableStateFlow(
+        prefs?.getString(ORDER_KEY, null)?.let { saved -> Order.entries.firstOrNull { it.name == saved } } ?: Order.Newest,
+    )
+    val order: StateFlow<Order> = _order.asStateFlow()
+
+    fun setOrder(order: Order) {
+        _order.value = order
+        prefs?.edit()?.putString(ORDER_KEY, order.name)?.apply()
+    }
+
+    /** The mixes in the chosen order. */
+    val sortedMixes: List<Mix> get() = com.olliekav.oksessions.core.sorted(_mixes.value, _order.value)
+
     /** Loads the mixes; on failure keeps any already loaded. */
     suspend fun refresh() {
         if (_mixes.value.isEmpty()) _state.value = State.Loading
@@ -46,11 +63,15 @@ class MixLibrary(private val api: MixApi) {
         }
     }
 
-    /** Loads once if nothing's loaded yet (for the playback service and Android Auto). */
+    /** Loads once if nothing's loaded yet (for the playback service and Android Auto); in the chosen order. */
     suspend fun ensureLoaded(): List<Mix> {
         if (_mixes.value.isEmpty()) refresh()
-        return _mixes.value
+        return sortedMixes
     }
 
     fun mix(number: Int): Mix? = _mixes.value.firstOrNull { it.number == number }
+
+    private companion object {
+        const val ORDER_KEY = "order"
+    }
 }

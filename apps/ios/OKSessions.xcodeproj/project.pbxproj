@@ -16,6 +16,7 @@
 		60E96DD82047D3FFDAC94682 /* CarPlaySceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C3F8C0A653389C741E1845 /* CarPlaySceneDelegate.swift */; };
 		66E0546D9307197F0B4673F3 /* ui-test-tone.m4a in Resources */ = {isa = PBXBuildFile; fileRef = FC8CE4E34B7F8CF5FA0962EB /* ui-test-tone.m4a */; };
 		6CDF8ABC1A5D8FD5BA172C86 /* OKSessionsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FE6295C78BE496D1C0D2C73 /* OKSessionsApp.swift */; };
+		72A6C2D1EDB10A34C74729C2 /* SiriIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD81DDE38A532E4FDDA144D1 /* SiriIntents.swift */; };
 		77F09A8642B45386FD008F83 /* PlayerKit in Frameworks */ = {isa = PBXBuildFile; productRef = A151E468CCDE412BC24C7D33 /* PlayerKit */; };
 		7D799A226E13406CE6E36D40 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECF102F306B4FE17BB243A85 /* Notifications.swift */; };
 		80F4424F68B8712B2654EE9E /* OKSessionsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 699FB2143FFCAD25D5598B83 /* OKSessionsUITests.swift */; };
@@ -66,6 +67,7 @@
 		F3CF5D12B35E01DED2DB1CCF /* NotificationViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationViews.swift; sourceTree = "<group>"; };
 		F3EBB48DCDF7CB6AA61FD4A7 /* MiniPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayer.swift; sourceTree = "<group>"; };
 		FC8CE4E34B7F8CF5FA0962EB /* ui-test-tone.m4a */ = {isa = PBXFileReference; path = "ui-test-tone.m4a"; sourceTree = "<group>"; };
+		FD81DDE38A532E4FDDA144D1 /* SiriIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriIntents.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -180,6 +182,7 @@
 				A05CD55AA63BEDB72071D2B4 /* AudioSession.swift */,
 				ECF102F306B4FE17BB243A85 /* Notifications.swift */,
 				4FE6295C78BE496D1C0D2C73 /* OKSessionsApp.swift */,
+				FD81DDE38A532E4FDDA144D1 /* SiriIntents.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -306,6 +309,7 @@
 				0AFFAE162D65D7236D04F395 /* Previews.swift in Sources */,
 				FB5EF61A1FB96AA618D75D4A /* RootView.swift in Sources */,
 				89FECA7D3822192BA26A5D15 /* RoutePicker.swift in Sources */,
+				72A6C2D1EDB10A34C74729C2 /* SiriIntents.swift in Sources */,
 				1942E7E131C15AEAF256265E /* UITestHTTPClient.swift in Sources */,
 				A2B2F37ED1368484A224B2E2 /* WaveformView.swift in Sources */,
 			);
@@ -377,7 +381,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -510,7 +514,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

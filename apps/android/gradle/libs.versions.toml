@@ -6,6 +6,7 @@ serialization = "1.11.0"
 okhttp = "5.5.0"
 compose-bom = "2026.09.00"
 activity-compose = "1.13.0"
+fragment = "1.9.1"
 lifecycle = "2.11.0"
 media3 = "1.11.1"
 junit = "4.13.2"
@@ -33,6 +34,7 @@ compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-material-icons = { module = "androidx.compose.material:material-icons-extended" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
+fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }

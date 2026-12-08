@@ -33,6 +33,7 @@ public enum NowPlaying {
         case play, pause, toggle, next, previous
         case seek(TimeInterval)
         case skip(TimeInterval)
+        case shuffle(Bool)
     }
 
     /// Applies a remote command; false when it can't apply (e.g. nothing loaded).
@@ -49,6 +50,7 @@ public enum NowPlaying {
         case .previous: player.previous()
         case .seek(let time): player.seek(to: time)
         case .skip(let seconds): player.skip(by: seconds)
+        case .shuffle(let on): player.setShuffle(on)
         }
         return true
     }
@@ -77,5 +79,8 @@ public enum NowPlaying {
         center.skipBackwardCommand.preferredIntervals = [NSNumber(value: skipInterval)]
         handle(center.skipForwardCommand) { _ in .skip(skipInterval) }
         handle(center.skipBackwardCommand) { _ in .skip(-skipInterval) }
+        handle(center.changeShuffleModeCommand) { event in
+            (event as? MPChangeShuffleModeCommandEvent).map { .shuffle($0.shuffleType != .off) }
+        }
     }
 }

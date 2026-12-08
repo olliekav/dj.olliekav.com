@@ -46,6 +46,13 @@ class SearchTest {
         assertEquals(listOf(1), search(mixes, "house").map { it.number })
         assertEquals(listOf(1, 2), search(mixes.reversed(), "  ").map { it.number })
     }
+
+    @Test fun sortsLatestOrOldestFirst() {
+        assertEquals(listOf(20, 19, 18), sorted(many, Order.Newest).take(3).map { it.number })
+        assertEquals(listOf(1, 2, 3), sorted(many.reversed(), Order.Oldest).take(3).map { it.number })
+        assertEquals(listOf(2, 20).reversed(), search(many, "2", Order.Newest).map { it.number })
+        assertEquals(Order.Oldest, Order.Newest.toggled)
+    }
 }
 
 class MixDescriptionTest {

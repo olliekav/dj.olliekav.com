@@ -18,8 +18,8 @@ android {
         applicationId = "com.olliekav.oksessions"
         minSdk = 29
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.1"
+        versionCode = 6
+        versionName = "1.2"
         buildConfigField("String", "API_BASE_URL", "\"https://dj.olliekav.com\"")
         buildConfigField("boolean", "HAS_FIREBASE", hasFirebase.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -82,6 +82,8 @@ dependencies {
     implementation(libs.media3.datasource.okhttp)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    // Play services (for Firebase) brings in fragment 1.1.0, which Play flags as outdated
+    implementation(libs.fragment)
     debugImplementation(libs.compose.ui.tooling)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)

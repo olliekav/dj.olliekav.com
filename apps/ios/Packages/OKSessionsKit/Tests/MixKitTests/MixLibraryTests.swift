@@ -35,14 +35,47 @@ struct MixLibraryTests {
         if case .failed = library.state {} else { Issue.record("expected failure state") }
     }
 
+    static func defaults() -> UserDefaults {
+        let name = "MixLibraryTests-\(UUID().uuidString)"
+        return UserDefaults(suiteName: name)!
+    }
+
+    @Test func sortsLatestFirstByDefaultAndRemembersTheChoice() async {
+        let defaults = Self.defaults()
+        let library = MixLibrary(defaults: defaults) { [mixes] in mixes }
+        await library.refresh()
+        #expect(library.order == .newest)
+        #expect(library.sorted.map(\.number) == [21, 12, 2, 1])
+        #expect(library.search("house").map(\.number) == [12, 1])
+        library.order = .oldest
+        #expect(library.sorted.map(\.number) == [1, 2, 12, 21])
+        #expect(MixLibrary(defaults: defaults) { [] }.order == .oldest)
+    }
+
     @Test func searchesByNumberTitleAndGenre() async {
-        let library = MixLibrary { [mixes] in mixes }
+        let library = MixLibrary(defaults: Self.defaults()) { [mixes] in mixes }
+        library.order = .oldest
         await library.refresh()
         #expect(library.search("").map(\.number) == [1, 2, 12, 21])
         #expect(library.search("#1").map(\.number) == [1, 12])
         #expect(library.search("2").map(\.number) == [2, 21])
         #expect(library.search("house").map(\.number) == [1, 12])
         #expect(library.search("Sessions #21").map(\.number) == [21])
+    }
+
+    @Test func matchesWhatWasSaidToSiri() async {
+        let library = MixLibrary(defaults: Self.defaults()) { [mixes] in mixes }
+        library.order = .oldest
+        await library.refresh()
+        #expect(library.spokenMatches("OK Sessions 12").map(\.number) == [12])
+        #expect(library.spokenMatches("session number twelve").map(\.number) == [12])
+        #expect(library.spokenMatches("twenty one").map(\.number) == [21])
+        #expect(library.spokenMatches("twenty-one").map(\.number) == [21])
+        #expect(library.spokenMatches("the latest one").map(\.number) == [21])
+        #expect(library.spokenMatches("deep house").map(\.number) == [12])
+        #expect(library.spokenMatches("techno mix").map(\.number) == [2])
+        #expect(library.spokenMatches("O:K Sessions").isEmpty)
+        #expect(library.spokenMatches("session 99").isEmpty)
     }
 
     @Test func usesTheAPI() async {
