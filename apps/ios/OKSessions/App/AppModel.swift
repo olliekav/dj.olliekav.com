@@ -52,16 +52,17 @@ final class AppModel {
         startNowPlayingClock()
     }
 
-    /// Plays `mix` with the rest of the playlist queued in session order (or shuffled).
+    /// Plays `mix` with the rest of the playlist queued in the list's order (or shuffled).
     func play(_ mix: Mix) {
         AudioSession.activate()
-        player.play(mix, in: sessionOrder)
+        player.play(mix, in: library.sorted)
     }
 
-    /// Plays every mix in a random order and opens the player.
-    func shuffleAll() {
+    /// Plays every mix in a random order, opening the player on the phone.
+    func shuffleAll(openingPlayer: Bool = true) {
         AudioSession.activate()
-        player.shuffle(sessionOrder)
+        player.shuffle(library.sorted)
+        guard openingPlayer else { return }
         playerSource = player.current?.id ?? Self.miniPlayerSource
         isPlayerPresented = player.current != nil
     }
@@ -70,13 +71,12 @@ final class AppModel {
         player.setShuffle(!player.isShuffled)
     }
 
-    private var sessionOrder: [Mix] { library.mixes.sorted { $0.number < $1.number } }
-
     // MARK: Lock screen, Control Center and CarPlay
 
     private var artworkFor: (id: Int, artwork: MPMediaItemArtwork)?
 
     func updateNowPlaying() {
+        MPRemoteCommandCenter.shared().changeShuffleModeCommand.currentShuffleType = player.isShuffled ? .items : .off
         guard var info = NowPlaying.info(for: player), let mix = player.current else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             MPNowPlayingInfoCenter.default().playbackState = .stopped

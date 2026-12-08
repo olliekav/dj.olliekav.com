@@ -1,7 +1,7 @@
 import MixKit
 import SwiftUI
 
-/// The sessions grid (#1 first) with a pull-down search, and a floating mini player.
+/// The sessions grid (latest or oldest first) with a pull-down search, and a floating mini player.
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Namespace private var transition
@@ -10,6 +10,7 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var library = model.library
         // The header icons are plain, taking the mix's colour only while they're on
         let activeTint = model.player.current?.theme.accentColor ?? .primary
         NavigationStack {
@@ -26,6 +27,17 @@ struct RootView: View {
                             .disabled(model.library.mixes.isEmpty)
                             .tint(model.player.isShuffled ? activeTint : .primary)
                             .accessibilityIdentifier("shuffle-all")
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("Sort", systemImage: "arrow.up.arrow.down") {
+                            Picker("Sort", selection: $library.order.animation(.spring(duration: 0.4))) {
+                                ForEach(MixLibrary.Order.allCases, id: \.self) { order in
+                                    Text(order.title).tag(order)
+                                }
+                            }
+                        }
+                        .tint(.primary)
+                        .accessibilityIdentifier("sort-button")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Search", systemImage: "magnifyingglass") {
