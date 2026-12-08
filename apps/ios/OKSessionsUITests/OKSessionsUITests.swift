@@ -14,7 +14,7 @@ final class OKSessionsUITests: XCTestCase {
 
     func testBrowsePlayAndControlAMix() {
         app.launch()
-        // In session order: the fixture has sessions #1 and #2
+        // Latest first: the fixture has sessions #1 and #2
         let second = app.buttons["mix-2"]
         XCTAssertTrue(second.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["mix-1"].exists)
@@ -37,10 +37,12 @@ final class OKSessionsUITests: XCTestCase {
         app.buttons["open-player"].tap()
         XCTAssertTrue(element("waveform").waitForExistence(timeout: 5))
 
-        // Previous restarts the mix after a few seconds, then goes to #1 (the queue is in session order)
-        app.buttons["Previous"].tap()
-        app.buttons["Previous"].tap()
+        // The queue follows the list, latest first: next is #1, and previous from its start is #2 again
+        // The mini player has its own Next underneath, so take the one on screen
+        onScreen(app.buttons.matching(identifier: "Next")).tap()
         XCTAssertTrue(app.staticTexts["OK Sessions #1"].waitForExistence(timeout: 5))
+        onScreen(app.buttons.matching(identifier: "Previous")).tap()
+        XCTAssertTrue(app.staticTexts["OK Sessions #2"].waitForExistence(timeout: 5))
 
         app.buttons["About this mix"].tap()
         XCTAssertTrue(app.staticTexts["Streaming from SoundCloud."].waitForExistence(timeout: 5))
@@ -117,6 +119,10 @@ final class OKSessionsUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(element("waveform").waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["OK Sessions #2"].waitForExistence(timeout: 5))
+    }
+
+    private func onScreen(_ query: XCUIElementQuery) -> XCUIElement {
+        query.allElementsBoundByIndex.first(where: \.isHittable) ?? query.firstMatch
     }
 
     private func labeled(_ label: String) -> XCUIElement {
