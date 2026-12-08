@@ -10,10 +10,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.olliekav.oksessions.NewMixAlerts
 import kotlinx.coroutines.delay
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -34,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olliekav.oksessions.OKSessionsApp
 import com.olliekav.oksessions.core.hasDarkBackground
@@ -52,8 +51,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (savedInstanceState == null) requestedMix.value = intent.mixNumber()
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Edge to edge: Android 15+ does it already; before that, draw under the bars, which the
+        // theme makes transparent. Not enableEdgeToEdge(), which sets bar colours with APIs
+        // deprecated in Android 15 (Play flags them)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         val app = application as OKSessionsApp
         val alerts = app.newMixAlerts
 
@@ -109,10 +111,12 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(isPlayerOpen, current, dark) {
                     val inPlayer = isPlayerOpen && current != null
                     val lightIcons = if (inPlayer) current.theme.hasDarkBackground else dark
-                    val style = if (lightIcons) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                    else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-                    if (inPlayer) enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-                    else enableEdgeToEdge(statusBarStyle = style)
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !lightIcons
+                        isAppearanceLightNavigationBars = !lightIcons
+                    }
+                    // A scrim behind three-button navigation over the grid; none over the player's colour
+                    window.isNavigationBarContrastEnforced = !inPlayer
                 }
 
                 // Notifications switched on or off in Settings while away

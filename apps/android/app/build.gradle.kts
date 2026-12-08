@@ -82,6 +82,8 @@ dependencies {
     implementation(libs.media3.datasource.okhttp)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    // Play services (for Firebase) brings in fragment 1.1.0, which Play flags as outdated
+    implementation(libs.fragment)
     debugImplementation(libs.compose.ui.tooling)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
