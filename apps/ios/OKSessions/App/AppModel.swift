@@ -43,7 +43,7 @@ final class AppModel {
 
     private init() {
         let api = Self.makeAPI()
-        library = MixLibrary(api: api)
+        library = MixLibrary(api: api, defaults: Self.libraryDefaults())
         player = PlayerController(engine: AVPlayerEngine(), api: api)
         alerts = Self.makeAlerts(api: api)
         player.onChange = { [weak self] in self?.updateNowPlaying() }
@@ -112,6 +112,14 @@ final class AppModel {
     // MARK: API
 
     static var isUITesting: Bool { ProcessInfo.processInfo.arguments.contains("-ui-testing") }
+
+    /// UI tests start from the default order (latest first) each launch, whatever was chosen before.
+    private static func libraryDefaults() -> UserDefaults {
+        guard isUITesting else { return .standard }
+        let defaults = UserDefaults(suiteName: "ui-testing-library")!
+        defaults.removePersistentDomain(forName: "ui-testing-library")
+        return defaults
+    }
 
     private static func makeAlerts(api: MixAPI) -> NewMixAlerts {
         guard isUITesting else { return NewMixAlerts(system: SystemNotifications(), registry: api) }
