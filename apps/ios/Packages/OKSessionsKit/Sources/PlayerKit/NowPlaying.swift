@@ -55,6 +55,14 @@ public enum NowPlaying {
         return true
     }
 
+    /// Whether the system shows ±15s buttons, which take the place of next/previous on the lock
+    /// screen and in CarPlay. Off in the car, where moving between mixes matters more.
+    @MainActor
+    public static func showsSkipButtons(_ shown: Bool, center: MPRemoteCommandCenter = .shared()) {
+        center.skipForwardCommand.isEnabled = shown
+        center.skipBackwardCommand.isEnabled = shown
+    }
+
     /// Wires the system's remote commands (headphones, lock screen, CarPlay) to the player.
     @MainActor
     public static func registerRemoteCommands(for player: PlayerController, center: MPRemoteCommandCenter = .shared()) {

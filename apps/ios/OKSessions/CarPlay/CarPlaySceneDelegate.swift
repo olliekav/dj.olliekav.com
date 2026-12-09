@@ -21,9 +21,14 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         list.emptyViewTitleVariants = ["Loading sessions…"]
         interfaceController.setRootTemplate(list, animated: false, completion: nil)
 
-        // Shuffle on the Now Playing screen too
-        let shuffle = CPNowPlayingShuffleButton { _ in model.toggleShuffle() }
-        CPNowPlayingTemplate.shared.updateNowPlayingButtons([shuffle])
+        // Now Playing: previous and next mix around play/pause, rather than the system's ±15s,
+        // which move to the row below with shuffle
+        NowPlaying.showsSkipButtons(false)
+        CPNowPlayingTemplate.shared.updateNowPlayingButtons([
+            Self.button("gobackward.15") { model.player.skip(by: -NowPlaying.skipInterval) },
+            CPNowPlayingShuffleButton { _ in model.toggleShuffle() },
+            Self.button("goforward.15") { model.player.skip(by: NowPlaying.skipInterval) },
+        ])
 
         // Keep the list in step with the library and what's playing
         observation = Task { [weak self] in
@@ -46,6 +51,14 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     ) {
         observation?.cancel()
         self.interfaceController = nil
+        // Back to ±15s on the phone's lock screen
+        NowPlaying.showsSkipButtons(true)
+    }
+
+    private static func button(_ symbol: String, action: @escaping @MainActor () -> Void) -> CPNowPlayingImageButton {
+        CPNowPlayingImageButton(image: UIImage(systemName: symbol)!) { _ in
+            MainActor.assumeIsolated { action() }
+        }
     }
 
     private func update(_ list: CPListTemplate, model: AppModel) {
