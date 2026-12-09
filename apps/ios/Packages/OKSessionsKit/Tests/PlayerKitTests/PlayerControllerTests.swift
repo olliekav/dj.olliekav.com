@@ -348,5 +348,13 @@ struct NowPlayingTests {
         NowPlaying.registerRemoteCommands(for: player, center: center)
         #expect(center.nextTrackCommand.isEnabled)
         #expect(center.skipForwardCommand.preferredIntervals == [15])
+        #expect(center.skipForwardCommand.isEnabled)
+
+        // In the car, next and previous take the skip buttons' place
+        NowPlaying.showsSkipButtons(false, center: center)
+        #expect(!center.skipForwardCommand.isEnabled && !center.skipBackwardCommand.isEnabled)
+        #expect(center.nextTrackCommand.isEnabled && center.previousTrackCommand.isEnabled)
+        NowPlaying.showsSkipButtons(true, center: center)
+        #expect(center.skipForwardCommand.isEnabled && center.skipBackwardCommand.isEnabled)
     }
 }
