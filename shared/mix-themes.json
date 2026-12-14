@@ -802,5 +802,11 @@
     "foreground": "#63C78E",
     "dark": false,
     "accent": "#A30082"
+  },
+  "135": {
+    "background": "#415406",
+    "foreground": "#A8F57D",
+    "accent": "#A8F57D",
+    "dark": true
   }
 }

@@ -16,7 +16,10 @@ import {
 } from '../themes.ts';
 import { distance, hexToOklch } from '../colour.ts';
 
-const themes: Record<string, Theme> = originals;
+// Pinned to mixes 1–134 so each new mix's theme doesn't shift what regenerate() produces here
+const themes: Record<string, Theme> = Object.fromEntries(
+  Object.entries(originals as Record<string, Theme>).filter(([n]) => Number(n) <= 134)
+);
 const t = (background: string, foreground: string) => toTheme(background, foreground);
 
 describe('random', () => {
