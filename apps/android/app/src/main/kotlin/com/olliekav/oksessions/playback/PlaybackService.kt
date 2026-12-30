@@ -21,6 +21,7 @@ import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.olliekav.oksessions.MixLibrary
 import com.olliekav.oksessions.OKSessionsApp
 import com.olliekav.oksessions.core.MixApi
 import com.olliekav.oksessions.core.search
@@ -29,7 +30,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.launch
 
 /**
  * Plays the mixes in the background: ExoPlayer streaming SoundCloud's HLS, a media session for
@@ -67,6 +70,12 @@ class PlaybackService : MediaLibraryService() {
                 session?.setMediaButtonPreferences(listOf(shuffleButton(shuffleModeEnabled)))
             }
         })
+        // When mixes that couldn't load arrive (tried again in the car or the app), swap them in for Try Again
+        scope.launch {
+            app.library.state.first { it is MixLibrary.State.Failed }
+            val mixes = app.library.mixes.first { it.isNotEmpty() }
+            session?.notifyChildrenChanged(MediaItems.MIXES_ID, mixes.size + 1, null)
+        }
     }
 
     /** Turns shuffle off when on, and on when off. */
@@ -117,18 +126,28 @@ class PlaybackService : MediaLibraryService() {
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(root, params))
 
-        /** The car's browse tree: one Mixes tab holding Shuffle All, then every mix, latest or oldest first. */
+        /**
+         * The car's browse tree: one Mixes tab holding Shuffle All, then every mix, latest or oldest first;
+         * or Try Again if they can't load, which holds the same once they do.
+         */
         override fun onGetChildren(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
             page: Int, pageSize: Int, params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = when (parentId) {
-            MediaItems.ROOT_ID -> Futures.immediateFuture(LibraryResult.ofItemList(listOf(mixesFolder), params))
-            MediaItems.MIXES_ID -> scope.future {
-                val mixes = app.library.ensureLoaded()
-                val items = if (mixes.isEmpty()) emptyList() else listOf(MediaItems.shuffleAll) + mixes.map(MediaItems::playable)
-                LibraryResult.ofItemList(items.page(page, pageSize), params)
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val attempt = MediaItems.retryAttempt(parentId)
+            return when {
+                parentId == MediaItems.ROOT_ID -> Futures.immediateFuture(LibraryResult.ofItemList(listOf(mixesFolder), params))
+                parentId == MediaItems.MIXES_ID || attempt != null -> scope.future {
+                    val mixes = app.library.ensureLoaded()
+                    val items = when {
+                        mixes.isNotEmpty() -> listOf(MediaItems.shuffleAll) + mixes.map(MediaItems::playable)
+                        app.library.state.value is MixLibrary.State.Failed -> listOf(MediaItems.retry((attempt ?: 0) + 1))
+                        else -> emptyList()
+                    }
+                    LibraryResult.ofItemList(items.page(page, pageSize), params)
+                }
+                else -> Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
             }
-            else -> Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
         }
 
         /** Search from the car (typed when parked, or by voice): the matching mixes, latest or oldest first. */
@@ -151,6 +170,8 @@ class PlaybackService : MediaLibraryService() {
         override fun onGetItem(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String,
         ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
+            // Media3 looks a folder up here before letting a car subscribe to changes in it
+            if (mediaId == MediaItems.MIXES_ID) return@future LibraryResult.ofItem(mixesFolder, null)
             app.library.ensureLoaded()
             MediaItems.number(mediaId)?.let(app.library::mix)?.let { LibraryResult.ofItem(MediaItems.playable(it), null) }
                 ?: LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)

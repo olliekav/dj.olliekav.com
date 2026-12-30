@@ -3,6 +3,7 @@ package com.olliekav.oksessions
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.VisibleForTesting
 import com.olliekav.oksessions.core.Mix
 import com.olliekav.oksessions.core.MixApi
 import com.olliekav.oksessions.core.Order
@@ -67,6 +68,12 @@ class MixLibrary(private val api: MixApi, private val prefs: SharedPreferences? 
     suspend fun ensureLoaded(): List<Mix> {
         if (_mixes.value.isEmpty()) refresh()
         return sortedMixes
+    }
+
+    /** Back to nothing loaded, as on a fresh launch. */
+    @VisibleForTesting internal fun reset() {
+        _mixes.value = emptyList()
+        _state.value = State.Idle
     }
 
     fun mix(number: Int): Mix? = _mixes.value.firstOrNull { it.number == number }
