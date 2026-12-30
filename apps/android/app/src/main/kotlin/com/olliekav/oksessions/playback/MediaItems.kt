@@ -15,6 +15,7 @@ object MediaItems {
     /** Plays every mix in a random order, from Android Auto's list */
     const val SHUFFLE_ID = "shuffle"
     private const val MIX_PREFIX = "mix:"
+    private const val RETRY_PREFIX = "retry:"
 
     /** Stream URIs carry the track URN; [StreamResolver] swaps them for a fresh signed URL at load time. */
     const val STREAM_SCHEME = "oksessions"
@@ -41,6 +42,23 @@ object MediaItems {
                 .setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST).build(),
         )
         .build()
+
+    /**
+     * Stands in for the mixes in Android Auto when they can't load. A folder, as cars open the player
+     * for anything playable: opening it loads the mixes again and lists them. Each attempt has its own
+     * ID, so failing again leads to a folder the car hasn't already loaded.
+     */
+    fun retry(attempt: Int): MediaItem = MediaItem.Builder()
+        .setMediaId("$RETRY_PREFIX$attempt")
+        .setMediaMetadata(
+            MediaMetadata.Builder().setTitle("Try Again").setDisplayTitle("Try Again").setSubtitle("Couldn't load the mixes")
+                .setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build(),
+        )
+        .build()
+
+    /** Which attempt a [retry] folder is; null for anything else. */
+    fun retryAttempt(mediaId: String): Int? =
+        mediaId.removePrefix(RETRY_PREFIX).takeIf { mediaId.startsWith(RETRY_PREFIX) }?.toIntOrNull()
 
     /** Served by [ArtworkProvider], so cars can load it; in the app, [ArtworkBitmapLoader] draws it directly. */
     const val ARTWORK_AUTHORITY = "${BuildConfig.APPLICATION_ID}.artwork"
