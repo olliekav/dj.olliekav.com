@@ -62,9 +62,13 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 
     private func update(_ list: CPListTemplate, model: AppModel) {
+        // The empty view can't hold a button, so a failure shows a row to try again instead
         if case .failed(let message) = model.library.state, model.library.mixes.isEmpty {
-            list.emptyViewTitleVariants = ["Couldn't load sessions"]
-            list.emptyViewSubtitleVariants = [message]
+            list.trailingNavigationBarButtons = []
+            list.updateSections([
+                CPListSection(items: [retryItem(message, model: model)], header: "Couldn't load sessions", sectionIndexTitle: nil)
+            ])
+            return
         }
         // Flips between latest and oldest first, shared with the phone
         let order = model.library.order
@@ -104,6 +108,16 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             CPListSection(items: [shuffle]),
             CPListSection(items: items, header: order.title, sectionIndexTitle: nil),
         ])
+    }
+
+    /// Loads the sessions again; the list goes back to "Loading sessions…" meanwhile.
+    private func retryItem(_ message: String, model: AppModel) -> CPListItem {
+        let item = CPListItem(text: "Try Again", detailText: message, image: UIImage(systemName: "arrow.clockwise"))
+        item.handler = { _, completion in
+            Task { await model.library.refresh() }
+            completion()
+        }
+        return item
     }
 
     private func image(for mix: Mix) -> UIImage? {
