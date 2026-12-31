@@ -18,7 +18,7 @@ android {
         applicationId = "com.olliekav.oksessions"
         minSdk = 29
         targetSdk = 37
-        versionCode = 6
+        versionCode = 7
         versionName = "1.2"
         buildConfigField("String", "API_BASE_URL", "\"https://dj.olliekav.com\"")
         buildConfigField("boolean", "HAS_FIREBASE", hasFirebase.toString())
